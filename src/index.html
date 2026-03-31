@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pipedown Desktop</title>
+
+  <!--
+    Open Props — same CDN imports as the pipedown frontend dashboards.
+    This gives us all the same design tokens: --surface-*, --text-*,
+    --green-*, --font-*, --size-*, --radius-*, --shadow-*, --ease-*.
+
+    Importing both files matches what homeDashboard.ts, projectsDashboard.ts,
+    and traceDashboard.ts do, so tokens and resets are identical across
+    the splash screen and the main dashboard.
+
+    Ref: https://open-props.style
+    Ref: pdCli/homeDashboard.ts lines 121-122
+  -->
+  <link rel="stylesheet" href="https://unpkg.com/open-props"/>
+  <link rel="stylesheet" href="https://unpkg.com/open-props/normalize.min.css"/>
+
+  <style>
+    /* ── Layout ──
+       Full-viewport centred column. Open Props normalize.min.css already
+       resets margins/box-sizing, so we only need the layout itself. */
+    body {
+      /* --surface-1 is the deepest background in Open Props dark palette —
+         same token the main dashboard uses for the page background. */
+      background: var(--surface-1);
+      color: var(--text-1);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      /* Prevent text selection — this is a transient splash, not content. */
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ── Brand mark ──
+       "Pipe ↓" in a green gradient. Open Props --green-* scale goes from
+       --green-0 (near-white) to --green-12 (near-black).
+       --green-6 / --green-8 give a vivid-to-deep gradient that reads well
+       on both light and dark --surface-1 backgrounds. */
+    .logo {
+      font-size: var(--font-size-8);
+      font-weight: var(--font-weight-9);
+      line-height: 1;
+      margin-block-end: var(--size-1);
+      background: linear-gradient(
+        135deg,
+        var(--green-5) 0%,
+        var(--green-7) 60%,
+        var(--green-9) 100%
+      );
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      font-size: var(--font-size-1);
+      /* --text-2 is the muted secondary text colour — matches sidebar
+         meta labels and timestamps in the main dashboard. */
+      color: var(--text-2);
+      letter-spacing: var(--font-letterspacing-3);
+      text-transform: lowercase;
+      margin-block-end: var(--size-6);
+    }
+
+    /* ── Spinner ──
+       Ring built from two concentric borders. The track is a faint tint of
+       --green-3 so it's visible on --surface-1 without being distracting.
+       The leading arc is --green-6, matching the bottom of the logo gradient. */
+    .spinner {
+      width: var(--size-10);
+      height: var(--size-10);
+      border-radius: var(--radius-round);
+      border: 3px solid var(--green-3);
+      border-top-color: var(--green-6);
+      animation: spin var(--animation-duration, 0.7s) linear infinite;
+      margin-block-end: var(--size-5);
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ── Status text ──
+       Quiet muted label that updates as the server boots. */
+    #status {
+      font-size: var(--font-size-1);
+      color: var(--text-2);
+      /* Smooth colour transition when switching to error state. */
+      transition: color var(--transition-duration, 0.2s) ease;
+    }
+
+    #status.error {
+      /* --red-6 is a readable error red on dark surfaces. */
+      color: var(--red-6);
+    }
+
+    /* ── Error details panel ──
+       Styled like the dashboard's .drawer-error-message: monospace,
+       left-border accent, surface-2 background.
+       Hidden until the error state is triggered by the server-status event. */
+    .error-details {
+      display: none;
+      margin-block-start: var(--size-5);
+      padding: var(--size-3) var(--size-4);
+      background: var(--surface-2);
+      border: var(--border-size-1) solid var(--red-3);
+      border-inline-start: var(--border-size-3) solid var(--red-5);
+      border-radius: var(--radius-2);
+      max-width: 480px;
+      font-size: var(--font-size-0);
+      line-height: var(--font-lineheight-3);
+      color: var(--text-2);
+      box-shadow: var(--shadow-2);
+    }
+
+    .error-details.visible {
+      display: block;
+    }
+
+    .error-details p {
+      margin-block-end: var(--size-2);
+      font-weight: var(--font-weight-6);
+      color: var(--text-1);
+    }
+
+    .error-details ul {
+      margin: 0;
+      padding-inline-start: var(--size-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--size-1);
+    }
+
+    .error-details code {
+      font-family: var(--font-mono);
+      font-size: var(--font-size-0);
+      background: var(--surface-3);
+      padding: 0.1em var(--size-1);
+      border-radius: var(--radius-1);
+    }
+  </style>
+</head>
+<body>
+  <span class="logo">Pipe &#x2193;</span>
+  <span class="subtitle">pipedown desktop</span>
+  <div class="spinner" id="spinner"></div>
+  <span id="status">Starting pd server...</span>
+
+  <div class="error-details" id="errorDetails">
+    <p>Could not start the pd server</p>
+    <ul>
+      <li>Ensure <code>pd</code> is installed: <code>deno install -Arfg -n pd jsr:@pd/pdcli</code></li>
+      <li>Register a project: <code>cd your-project &amp;&amp; pd</code></li>
+      <li>Check port 8888 is free: <code>lsof -i :8888</code></li>
+    </ul>
+  </div>
+
+  <script>
+    // ── Status Updates from Rust ──
+    // The Tauri backend emits "server-status" events as the server boots.
+    // We update the visible status text and show the error panel if needed.
+    //
+    // window.__TAURI__ is injected by Tauri when withGlobalTauri: true is
+    // set in tauri.conf.json. It is absent in a plain browser, so we guard
+    // with an if-check to keep the page preview-able in isolation.
+    //
+    // Ref: https://v2.tauri.app/develop/calling-rust/#listening-to-events
+    if (window.__TAURI__) {
+      const { listen } = window.__TAURI__.event;
+
+      listen('server-status', (event) => {
+        const statusEl  = document.getElementById('status');
+        const spinnerEl = document.getElementById('spinner');
+        const errorEl   = document.getElementById('errorDetails');
+        const { state, attempt, max, message } = event.payload;
+
+        if (state === 'checking') {
+          statusEl.textContent = `Waiting for pd server\u2026 (${attempt}/${max})`;
+        } else if (state === 'ready') {
+          statusEl.textContent = 'Connected — loading dashboard\u2026';
+        } else if (state === 'error') {
+          statusEl.textContent = message || 'Failed to start pd server';
+          statusEl.classList.add('error');
+          spinnerEl.style.display = 'none';
+          errorEl.classList.add('visible');
+        }
+      });
+    }
+  </script>
+</body>
+</html>

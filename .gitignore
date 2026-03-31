@@ -1,0 +1,6 @@
+node_modules/
+.pd/
+src-tauri/target/
+src-tauri/gen/
+dist/
+.DS_Store

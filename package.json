@@ -1,0 +1,17 @@
+{
+  "name": "pd-desktop",
+  "version": "1.0.0",
+  "description": "Pipedown Desktop — native macOS wrapper for the pipedown dashboard",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "keywords": ["pipedown", "tauri", "desktop"],
+  "author": "Aaron Myatt",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.10.1"
+  }
+}

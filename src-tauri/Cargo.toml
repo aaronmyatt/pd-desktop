@@ -1,0 +1,84 @@
+# ── Cargo Manifest for Pipedown Desktop ──
+# This is the Rust backend of the Tauri v2 application.
+# Tauri manages the native window, system tray, notifications,
+# and the child pd server process.
+#
+# Ref: https://doc.rust-lang.org/cargo/reference/manifest.html
+# Ref: https://v2.tauri.app/start/
+
+[package]
+name = "pd-desktop"
+version = "1.0.0"
+edition = "2021"
+description = "Pipedown Desktop — native macOS wrapper for the pipedown pipeline dashboard"
+authors = ["Aaron Myatt"]
+
+# ── Build Configuration ──
+# Tauri requires a custom build script to generate the application context
+# at compile time (icons, config, etc.).
+# Ref: https://v2.tauri.app/develop/#build-scripts
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+# ── Runtime Dependencies ──
+[dependencies]
+# Core Tauri framework — provides window management, IPC, webview, etc.
+# The "tray-icon" feature enables macOS menu bar (system tray) support.
+# Ref: https://v2.tauri.app/reference/rust/tauri/
+# The "image-png" feature enables Image::from_png_bytes() for loading PNG icons.
+# The "tray-icon" feature enables macOS menu bar (system tray) support.
+# Ref: https://v2.tauri.app/reference/rust/tauri/
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+
+# ── Tauri Plugins ──
+# Each plugin adds a specific native capability.
+
+# Notification plugin — send native macOS notifications when pipes finish running.
+# Ref: https://v2.tauri.app/plugin/notification/
+tauri-plugin-notification = "2"
+
+# Autostart plugin — register as a macOS Launch Agent so the app opens on login.
+# Ref: https://v2.tauri.app/plugin/autostart/
+tauri-plugin-autostart = "2"
+
+# Shell plugin — needed for opening external URLs/editors from the app.
+# Ref: https://v2.tauri.app/plugin/shell/
+tauri-plugin-shell = "2"
+
+# ── Serialization ──
+# serde + serde_json are used for parsing the projects.json registry,
+# socket IPC messages, and Tauri command payloads.
+# Ref: https://serde.rs/
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# ── Async Runtime ──
+# Tokio provides the async runtime for socket IPC and server health checks.
+# We use "full" features for TCP/Unix socket support and timers.
+# Ref: https://docs.rs/tokio/latest/tokio/
+tokio = { version = "1", features = ["full"] }
+
+# ── HTTP Client ──
+# reqwest is used for health-checking the pd server (polling /api/projects).
+# Ref: https://docs.rs/reqwest/latest/reqwest/
+reqwest = { version = "0.12", features = ["json"] }
+
+# ── Home Directory Discovery ──
+# Cross-platform way to find the user's home directory.
+# Used to locate ~/.pipedown/projects.json.
+# Ref: https://docs.rs/dirs/latest/dirs/
+dirs = "6"
+
+# Logging for debug output during development
+# Ref: https://docs.rs/log/latest/log/
+log = "0.4"
+
+# Unix process-group management for reliable child cleanup on macOS.
+libc = "0.2"
+
+# ── Tauri Feature Flags ──
+# "custom-protocol" is required for production builds where the frontend
+# is served from the Tauri bundle rather than a dev server.
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
