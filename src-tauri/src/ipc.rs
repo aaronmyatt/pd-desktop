@@ -56,6 +56,7 @@ pub const SOCKET_PATH: &str = "/tmp/pipedown.sock";
 /// forwarded to the webview via Tauri's event system.
 ///
 /// # Event Types
+/// - `run_start` — A pipe is about to begin executing
 /// - `run_complete` — A pipe finished executing (success or failure)
 /// - `llm_complete` — An LLM action (describe, schema, code) finished
 /// - `test_complete` — Project tests finished running
@@ -297,8 +298,10 @@ fn handle_incoming_event(json_str: &str, app_handle: &AppHandle) {
 
     // ── Dispatch by event type ──
     match event.event_type.as_str() {
-        // Completion events → fire native macOS notification
-        "run_complete" | "llm_complete" | "test_complete" | "pack_complete" => {
+        // Start and completion events → fire native macOS notification.
+        // `run_start` notifies the user that a pipe has begun executing;
+        // the corresponding `run_complete` arrives when it finishes.
+        "run_start" | "run_complete" | "llm_complete" | "test_complete" | "pack_complete" => {
             send_notification(app_handle, &event);
         }
 
@@ -381,6 +384,9 @@ fn send_notification(app_handle: &AppHandle, event: &IpcEvent) {
 /// - `"llm_complete"` + success → "LLM Action Complete"
 fn format_event_title(event_type: &str, success: bool) -> String {
     let action = match event_type {
+        // `run_start` always carries an explicit title from the TypeScript side,
+        // so this fallback rarely fires — but it's here for completeness.
+        "run_start" => return String::from("Pipe Run Starting"),
         "run_complete" => "Pipe Run",
         "llm_complete" => "LLM Action",
         "test_complete" => "Tests",
